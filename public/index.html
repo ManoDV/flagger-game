@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flagger - Multiplayer Online</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="coin-overlay" class="overlay hidden">
+        <div class="coin-stage">
+            <h2>Decidindo Turno...</h2>
+            <div id="coin" class="coin">
+                <div class="side heads"></div>
+                <div class="side tails"></div>
+            </div>
+            <p id="coin-result" class="coin-text">Jogando a moeda...</p>
+        </div>
+    </div>
+
+    <div id="login-screen" class="container login-container">
+        <h1 class="game-title">Flagger<br><span>Online</span></h1>
+        
+        <div class="input-group">
+            <label for="input-player">Seu Nickname</label>
+            <input type="text" id="input-player" placeholder="Ex: MestreDasMinas" autocomplete="off" maxlength="12">
+        </div>
+
+        <div class="input-group">
+            <label for="input-room">Código da Sala (Opcional)</label>
+            <input type="text" id="input-room" placeholder="Ex: amigos123 (Vazio = Aleatório)" autocomplete="off" maxlength="12">
+        </div>
+
+        <button id="btn-join" class="btn-primary">ENTRAR / BUSCAR</button>
+        <p id="status-msg" class="status-text hidden">Conectando...</p>
+    </div>
+
+    <div id="game-screen" class="container game-container hidden">
+        
+        <div class="room-info">Sala: <span id="room-id-display">---</span></div>
+
+        <header class="hud">
+            <div class="player-score p1">
+                <div class="wins-badge">Vitórias: <span id="wins-p1">0</span></div>
+                <span class="name" id="name-p1">Player 1</span>
+                <span class="score" id="score-p1">0</span>
+            </div>
+            
+            <div class="game-info">
+                <button id="btn-rematch" class="btn-action">Pedir Revanche</button>
+                <div id="rematch-status" class="rematch-text"></div>
+            </div>
+
+            <div class="player-score p2">
+                <div class="wins-badge">Vitórias: <span id="wins-p2">0</span></div>
+                <span class="name" id="name-p2">Player 2</span>
+                <span class="score" id="score-p2">0</span>
+            </div>
+        </header>
+
+        <div id="game-board" class="board"></div>
+
+        <footer id="game-footer" class="game-footer hidden">
+            <button id="btn-menu" class="btn-exit">Sair da Sala</button>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
