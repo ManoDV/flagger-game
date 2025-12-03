@@ -27,6 +27,7 @@ const loginScreen = document.getElementById('login-screen');
 const gameScreen = document.getElementById('game-screen');
 const boardElement = document.getElementById('game-board');
 const btnJoin = document.getElementById('btn-join');
+const btnCpu = document.getElementById('btn-cpu'); // Novo botão
 const inputPlayer = document.getElementById('input-player');
 const inputRoom = document.getElementById('input-room');
 const statusMsg = document.getElementById('status-msg');
@@ -39,19 +40,33 @@ const scoreP1El = document.getElementById('score-p1'); const scoreP2El = documen
 const winsP1El = document.getElementById('wins-p1'); const winsP2El = document.getElementById('wins-p2');
 const containerP1 = document.querySelector('.player-score.p1'); const containerP2 = document.querySelector('.player-score.p2');
 
+// 1. LOGIN PADRÃO
 btnJoin.addEventListener('click', () => {
     const name = inputPlayer.value.trim();
     const roomCode = inputRoom.value.trim();
     if (!name) return alert("Digite um nome!");
     
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    btnJoin.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
+    btnJoin.disabled = true; btnCpu.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
     btnJoin.textContent = "Conectando...";
     statusMsg.classList.remove('hidden');
     
     socket.emit('join-game', { name, roomCode });
 });
 
+// 2. LOGIN PVE
+btnCpu.addEventListener('click', () => {
+    const name = inputPlayer.value.trim();
+    if (!name) return alert("Digite um nome!");
+    
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    btnJoin.disabled = true; btnCpu.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
+    btnCpu.textContent = "Criando Bot...";
+    
+    socket.emit('join-pve', name);
+});
+
+// EVENTOS SOCKET
 socket.on('player-assigned', (num) => {
     state.myPlayerNum = num;
     document.title = `Flagger - P${num}`;
@@ -125,30 +140,29 @@ btnRematch.addEventListener('click', () => {
     socket.emit('request-rematch');
 });
 
+document.getElementById('btn-menu').addEventListener('click', () => {
+    location.reload();
+});
+
 function updateGameState(data) {
     state.gameData = data.board;
     state.currentTurn = data.turn;
     if(data.names) state.names = data.names;
-    
     scoreP1El.textContent = data.scores[1];
     scoreP2El.textContent = data.scores[2];
-
     if (data.seriesScore) {
         winsP1El.textContent = data.seriesScore[1];
         winsP2El.textContent = data.seriesScore[2];
     }
-    
     if (data.names) {
         nameP1El.textContent = data.names[1];
         nameP2El.textContent = data.names[2];
     }
-    
     updateHUD();
 }
 
 function renderBoard() {
     boardElement.innerHTML = '';
-    // GARANTINDO O LAYOUT
     boardElement.style.setProperty('--rows', 10);
     boardElement.style.setProperty('--cols', 10);
 
@@ -192,40 +206,3 @@ function triggerConfetti(color) {
         if (Date.now() < end) requestAnimationFrame(frame);
     }());
 }
-
-// ... Todo o código anterior ...
-
-// Referência ao novo botão
-const btnCpu = document.getElementById('btn-cpu');
-
-// ... (No bloco de eventos de login) ...
-
-// LOGIN NORMAL (Mantido)
-btnJoin.addEventListener('click', () => {
-    const name = inputPlayer.value.trim();
-    const roomCode = inputRoom.value.trim();
-    if (!name) return alert("Digite um nome!");
-    
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    btnJoin.disabled = true; btnCpu.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
-    btnJoin.textContent = "Conectando...";
-    statusMsg.classList.remove('hidden');
-    
-    socket.emit('join-game', { name, roomCode });
-});
-
-// LOGIN VS CPU (Novo)
-btnCpu.addEventListener('click', () => {
-    const name = inputPlayer.value.trim();
-    if (!name) return alert("Digite um nome!");
-    
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    // Bloqueia tudo
-    btnJoin.disabled = true; btnCpu.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
-    btnCpu.textContent = "Criando Bot...";
-    
-    // Emite evento específico
-    socket.emit('join-pve', name);
-});
-
-// ... Todo o resto do código permanece IGUAL ...

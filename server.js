@@ -17,7 +17,6 @@ let playerRoomMap = {};
 function createGame(roomId, isRematch = false) {
     if (!rooms[roomId]) return;
 
-    // Se NÃO for revanche, zera a rixa (nova sala)
     if (!isRematch) {
         rooms[roomId].seriesScore = { 1: 0, 2: 0 };
     }
@@ -29,10 +28,9 @@ function createGame(roomId, isRematch = false) {
     rooms[roomId].gameActive = true;
     rooms[roomId].rematchRequests = { 1: false, 2: false };
     
-    // Reseta pontuação da partida atual
+    // Reseta pontuação da partida
     rooms[roomId].players.forEach(p => p.score = 0);
 
-    // Geração do Board
     const totalCells = CONFIG.rows * CONFIG.cols;
     for (let i = 0; i < totalCells; i++) {
         rooms[roomId].board.push({ id: i, isMine: false, neighborCount: 0, isOpen: false, owner: null });
@@ -93,21 +91,152 @@ function serverFloodFill(roomId, index) {
     }
 }
 
+// --- INTELIGÊNCIA ARTIFICIAL (BOT) ---
+function cpuMove(roomId) {
+    const room = rooms[roomId];
+    if (!room || !room.gameActive || room.gameOver) return;
+
+    // Delay humano (1 a 2 segundos)
+    const delay = Math.floor(Math.random() * 1000) + 1000;
+
+    setTimeout(() => {
+        // Confirmação dupla de segurança antes de jogar
+        if (!room.gameActive || room.turn !== 2 || room.gameOver) return;
+
+        // IA: Escolhe aleatório fechado
+        const closedCells = room.board.filter(c => !c.isOpen);
+        if (closedCells.length === 0) return;
+
+        const randomCell = closedCells[Math.floor(Math.random() * closedCells.length)];
+        
+        // Simula o clique do Player 2 (Bot)
+        processClick(roomId, 2, randomCell.id);
+
+    }, delay);
+}
+
+// --- NÚCLEO CENTRAL DE CLIQUES ---
+function processClick(roomId, playerNum, index) {
+    const room = rooms[roomId];
+    if (!room || !room.gameActive) return;
+    if (room.turn !== playerNum) return;
+    if (room.board[index].isOpen) return;
+
+    const cell = room.board[index];
+    const player = room.players.find(p => p.num === playerNum);
+    
+    cell.isOpen = true;
+    let sound = 'click';
+
+    if (cell.isMine) {
+        sound = 'flag';
+        cell.owner = player.num;
+        player.score++;
+        room.minesFound++;
+
+        // REGRA DE VITÓRIA (16 PONTOS ou FIM DAS MINAS)
+        const majorityToWin = Math.ceil(CONFIG.mines / 2); // 16
+        
+        if (player.score >= majorityToWin || room.minesFound >= CONFIG.mines) {
+            room.gameActive = false;
+            room.gameOver = true;
+            sound = 'win';
+            
+            // Atualiza Placar da Série (Rixa)
+            // Se empatar em pontos, ninguém ganha ponto na série, mas aqui alguém ganhou por maioria
+            if (player.score >= majorityToWin) {
+                room.seriesScore[player.num]++;
+            } else if (room.players[0].score > room.players[1].score) {
+                room.seriesScore[1]++;
+            } else if (room.players[1].score > room.players[0].score) {
+                room.seriesScore[2]++;
+            }
+        }
+        
+        // Se acertou mina e o jogo continua, JOGA DE NOVO
+        // Se for BOT, agenda próximo lance
+        if (room.gameActive && playerNum === 2 && room.isPvE) {
+            cpuMove(roomId);
+        }
+
+    } else {
+        if (cell.neighborCount === 0) serverFloodFill(roomId, index);
+        // Troca Turno
+        room.turn = room.turn === 1 ? 2 : 1;
+        
+        // Se agora é vez do BOT, agenda lance
+        if (room.gameActive && room.turn === 2 && room.isPvE) {
+            cpuMove(roomId);
+        }
+    }
+
+    // Envia atualização
+    io.to(roomId).emit('game-update', {
+        board: room.board,
+        turn: room.turn,
+        scores: { 1: room.players[0].score, 2: room.players[1].score },
+        seriesScore: room.seriesScore,
+        lastEvent: sound,
+        gameOver: room.gameOver,
+        winner: room.gameOver ? (room.players[0].score > room.players[1].score ? 1 : 2) : null
+    });
+}
+
+// --- CONEXÕES SOCKET ---
 io.on('connection', (socket) => {
     console.log(`⚡ Conectado: ${socket.id}`);
 
+    // --- ENTRAR MODO TREINO (PvE) ---
+    socket.on('join-pve', (playerName) => {
+        const roomId = "PVE-" + Math.random().toString(36).substr(2, 6).toUpperCase();
+        
+        rooms[roomId] = { 
+            id: roomId, 
+            players: [], 
+            board: [], 
+            gameActive: false, 
+            seriesScore: {1:0, 2:0}, 
+            rematchRequests: {1:false, 2:false},
+            isPvE: true 
+        };
+
+        // Entra na sala
+        socket.join(roomId);
+        playerRoomMap[socket.id] = roomId;
+
+        // Player 1 (Humano)
+        rooms[roomId].players.push({ id: socket.id, num: 1, name: playerName.substring(0, 12), score: 0 });
+        // Player 2 (Bot)
+        rooms[roomId].players.push({ id: 'cpu', num: 2, name: 'Bot 🤖', score: 0 });
+
+        socket.emit('player-assigned', 1);
+        socket.emit('room-info', "Treino vs CPU"); // Exibe info na tela
+        
+        // Começa
+        createGame(roomId, false);
+        
+        io.to(roomId).emit('game-start', {
+            board: rooms[roomId].board,
+            turn: 1,
+            names: { 1: playerName, 2: 'Bot 🤖' },
+            scores: { 1: 0, 2: 0 },
+            seriesScore: rooms[roomId].seriesScore
+        });
+        
+        console.log(`🤖 Sala PvE criada: ${roomId}`);
+    });
+
+    // --- ENTRAR MODO MULTIPLAYER (PvP) ---
     socket.on('join-game', ({ name, roomCode }) => {
         let roomId = null;
         let isPrivate = false;
 
-        // Limpeza simples do código da sala
         if (roomCode && roomCode.trim().length > 0) {
             roomId = roomCode.trim();
             isPrivate = true;
         }
 
         if (isPrivate) {
-            // SALA PRIVADA
             if (!rooms[roomId]) {
                 rooms[roomId] = { id: roomId, players: [], board: [], gameActive: false, seriesScore: {1:0, 2:0}, rematchRequests: {1:false, 2:false} };
             }
@@ -117,7 +246,6 @@ io.on('connection', (socket) => {
             }
             joinRoom(socket, roomId, name);
         } else {
-            // MATCHMAKING
             if (waitingRoomId) {
                 joinRoom(socket, waitingRoomId, name);
                 waitingRoomId = null;
@@ -134,83 +262,40 @@ io.on('connection', (socket) => {
     function joinRoom(socket, roomId, name) {
         socket.join(roomId);
         playerRoomMap[socket.id] = roomId;
-
         const playerNum = rooms[roomId].players.length + 1;
-        const player = { id: socket.id, num: playerNum, name: name.substring(0, 12), score: 0 };
-        rooms[roomId].players.push(player);
+        rooms[roomId].players.push({ id: socket.id, num: playerNum, name: name.substring(0, 12), score: 0 });
 
         socket.emit('player-assigned', playerNum);
         socket.emit('room-info', roomId);
 
         if (rooms[roomId].players.length === 2) {
             createGame(roomId, false);
-            broadcastGameStart(roomId);
-        } else if (isRoomPrivate(roomId) && rooms[roomId].players.length === 1) {
-            socket.emit('waiting', `Sala criada! Código: ${roomId}. Aguardando oponente...`);
+            const p1 = rooms[roomId].players[0];
+            const p2 = rooms[roomId].players[1];
+            io.to(roomId).emit('game-start', {
+                board: rooms[roomId].board,
+                turn: 1,
+                names: { 1: p1.name, 2: p2.name },
+                scores: { 1: 0, 2: 0 },
+                seriesScore: rooms[roomId].seriesScore
+            });
+        } else if (rooms[roomId].players.length === 1 && roomId !== waitingRoomId) {
+            socket.emit('waiting', `Sala criada! Código: ${roomId}. Aguardando...`);
         }
     }
 
-    function isRoomPrivate(roomId) {
-        // Se o ID não foi gerado aleatoriamente (não temos como saber com certeza absoluta aqui, mas assumimos pela lógica de espera)
-        return roomId !== waitingRoomId;
-    }
-
-    function broadcastGameStart(roomId) {
-        const p1 = rooms[roomId].players[0];
-        const p2 = rooms[roomId].players[1];
-        io.to(roomId).emit('game-start', {
-            board: rooms[roomId].board,
-            turn: 1,
-            names: { 1: p1.name, 2: p2.name },
-            scores: { 1: 0, 2: 0 },
-            seriesScore: rooms[roomId].seriesScore
-        });
-    }
-
+    // CLIQUE
     socket.on('click-cell', (index) => {
         const roomId = playerRoomMap[socket.id];
-        if (!roomId || !rooms[roomId] || !rooms[roomId].gameActive) return;
-
-        const room = rooms[roomId];
-        const player = room.players.find(p => p.id === socket.id);
+        if (!roomId || !rooms[roomId]) return;
         
-        if (!player || room.turn !== player.num || room.board[index].isOpen) return;
+        const player = rooms[roomId].players.find(p => p.id === socket.id);
+        if (!player) return;
 
-        const cell = room.board[index];
-        cell.isOpen = true;
-        let sound = 'click';
-
-        if (cell.isMine) {
-            sound = 'flag';
-            cell.owner = player.num;
-            player.score++;
-            room.minesFound++;
-
-            if (room.minesFound >= CONFIG.mines) {
-                room.gameActive = false;
-                room.gameOver = true;
-                sound = 'win';
-                
-                // Atualiza Rixa
-                if (room.players[0].score > room.players[1].score) room.seriesScore[1]++;
-                else if (room.players[1].score > room.players[0].score) room.seriesScore[2]++;
-            }
-        } else {
-            if (cell.neighborCount === 0) serverFloodFill(roomId, index);
-            room.turn = room.turn === 1 ? 2 : 1;
-        }
-
-        io.to(roomId).emit('game-update', {
-            board: room.board,
-            turn: room.turn,
-            scores: { 1: room.players[0].score, 2: room.players[1].score },
-            seriesScore: room.seriesScore,
-            lastEvent: sound,
-            gameOver: room.gameOver,
-            winner: room.gameOver ? (room.players[0].score > room.players[1].score ? 1 : 2) : null
-        });
+        processClick(roomId, player.num, index);
     });
 
+    // REVANCHE
     socket.on('request-rematch', () => {
         const roomId = playerRoomMap[socket.id];
         if (!roomId || !rooms[roomId]) return;
@@ -220,19 +305,35 @@ io.on('connection', (socket) => {
         if (!player) return;
 
         room.rematchRequests[player.num] = true;
+        
+        // Se for PvE, o BOT aceita na hora
+        if (room.isPvE) {
+            room.rematchRequests[2] = true;
+        }
+
         io.to(roomId).emit('rematch-update', room.rematchRequests);
 
         if (room.rematchRequests[1] && room.rematchRequests[2]) {
             createGame(roomId, true);
-            broadcastGameStart(roomId);
+            
+            io.to(roomId).emit('game-start', {
+                board: room.board,
+                turn: 1,
+                names: { 1: room.players[0].name, 2: room.players[1].name },
+                scores: { 1: 0, 2: 0 },
+                seriesScore: room.seriesScore
+            });
         }
     });
 
     socket.on('disconnect', () => {
         const roomId = playerRoomMap[socket.id];
         if (roomId && rooms[roomId]) {
-            io.to(roomId).emit('player-left');
-            if (waitingRoomId === roomId) waitingRoomId = null;
+            // Se for PvE, não precisa avisar ninguém, só apaga
+            if (!rooms[roomId].isPvE) {
+                io.to(roomId).emit('player-left');
+                if (waitingRoomId === roomId) waitingRoomId = null;
+            }
             delete rooms[roomId];
         }
         delete playerRoomMap[socket.id];
