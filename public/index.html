@@ -29,15 +29,18 @@
 
         <div class="input-group">
             <label for="input-room">Código da Sala (Opcional)</label>
-            <input type="text" id="input-room" placeholder="Ex: amigos123 (Vazio = Aleatório)" autocomplete="off" maxlength="12">
+            <input type="text" id="input-room" placeholder="Vazio = Aleatório" autocomplete="off" maxlength="12">
         </div>
 
-        <button id="btn-join" class="btn-primary">ENTRAR / BUSCAR</button>
+        <div class="button-row">
+            <button id="btn-join" class="btn-primary">BUSCAR PARTIDA</button>
+            <button id="btn-cpu" class="btn-secondary">TREINAR VS CPU 🤖</button>
+        </div>
+        
         <p id="status-msg" class="status-text hidden">Conectando...</p>
     </div>
 
     <div id="game-screen" class="container game-container hidden">
-        
         <div class="room-info">Sala: <span id="room-id-display">---</span></div>
 
         <header class="hud">

@@ -192,3 +192,40 @@ function triggerConfetti(color) {
         if (Date.now() < end) requestAnimationFrame(frame);
     }());
 }
+
+// ... Todo o código anterior ...
+
+// Referência ao novo botão
+const btnCpu = document.getElementById('btn-cpu');
+
+// ... (No bloco de eventos de login) ...
+
+// LOGIN NORMAL (Mantido)
+btnJoin.addEventListener('click', () => {
+    const name = inputPlayer.value.trim();
+    const roomCode = inputRoom.value.trim();
+    if (!name) return alert("Digite um nome!");
+    
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    btnJoin.disabled = true; btnCpu.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
+    btnJoin.textContent = "Conectando...";
+    statusMsg.classList.remove('hidden');
+    
+    socket.emit('join-game', { name, roomCode });
+});
+
+// LOGIN VS CPU (Novo)
+btnCpu.addEventListener('click', () => {
+    const name = inputPlayer.value.trim();
+    if (!name) return alert("Digite um nome!");
+    
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    // Bloqueia tudo
+    btnJoin.disabled = true; btnCpu.disabled = true; inputPlayer.disabled = true; inputRoom.disabled = true;
+    btnCpu.textContent = "Criando Bot...";
+    
+    // Emite evento específico
+    socket.emit('join-pve', name);
+});
+
+// ... Todo o resto do código permanece IGUAL ...

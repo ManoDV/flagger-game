@@ -19,6 +19,39 @@
     --cols: 10;
 }
 
+/* ... Mantenha o :root e body iguais ... */
+
+/* Adicione/Substitua estas classes no seu CSS */
+
+.button-row {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    margin-top: 10px;
+}
+
+.btn-primary {
+    flex: 1; /* Ocupa espaço igual */
+    padding: 15px; border: none; border-radius: 50px;
+    background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%);
+    color: white; font-weight: bold; font-size: 0.9rem; cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0, 123, 255, 0.4); transition: transform 0.2s;
+}
+
+.btn-secondary {
+    flex: 1; /* Ocupa espaço igual */
+    padding: 15px; border: none; border-radius: 50px;
+    background: linear-gradient(to bottom, #6c757d 0%, #495057 100%); /* Cinza Robótico */
+    color: white; font-weight: bold; font-size: 0.9rem; cursor: pointer;
+    box-shadow: 0 4px 15px rgba(108, 117, 125, 0.4); transition: transform 0.2s;
+}
+
+.btn-primary:hover, .btn-secondary:hover { transform: translateY(-2px); }
+
+/* ... Mantenha o restante do CSS (HUD, Board, Media Queries) igual ... */
+/* Apenas certifique-se que o Media Query no final ajusta a flex-direction se precisar,
+   mas flex:1 já deve resolver para celular */
+
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: linear-gradient(to bottom, var(--bg-sky-top), var(--bg-sky-bottom));
