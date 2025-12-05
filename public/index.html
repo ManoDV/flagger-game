@@ -45,6 +45,8 @@
 
         <header class="hud">
             <div class="player-score p1">
+                <div id="chat-bubble-p1" class="chat-bubble hidden">...</div>
+                
                 <div class="wins-badge">Vitórias: <span id="wins-p1">0</span></div>
                 <span class="name" id="name-p1">Player 1</span>
                 <span class="score" id="score-p1">0</span>
@@ -56,6 +58,8 @@
             </div>
 
             <div class="player-score p2">
+                <div id="chat-bubble-p2" class="chat-bubble hidden">...</div>
+
                 <div class="wins-badge">Vitórias: <span id="wins-p2">0</span></div>
                 <span class="name" id="name-p2">Player 2</span>
                 <span class="score" id="score-p2">0</span>
@@ -65,8 +69,20 @@
         <div id="game-board" class="board"></div>
 
         <footer id="game-footer" class="game-footer hidden">
-            <button id="btn-menu" class="btn-exit">Sair da Sala</button>
+            <div class="footer-buttons">
+                <button id="btn-chat-toggle" class="btn-chat">💬 Chat</button>
+                <button id="btn-menu" class="btn-exit">Sair da Sala</button>
+            </div>
         </footer>
+
+        <div id="chat-menu" class="chat-menu hidden">
+            <button class="chat-option" data-msg="Boa!">Boa!</button>
+            <button class="chat-option" data-msg="ta de hack!">ta de hack!</button>
+            <button class="chat-option" data-msg="eita!">eita!</button>
+            <button class="chat-option" data-msg="hahaha">hahaha</button>
+            <button class="chat-option" data-msg="GG">GG</button>
+            <button class="chat-option" data-msg="😂">😂</button>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
